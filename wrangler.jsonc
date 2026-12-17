@@ -29,17 +29,24 @@
     // Change one, change the other. The www.meridiona.com -> apex 301 in
     // worker.js also stops firing (these patterns are path-only, not
     // host-aware) and is handled by a Cloudflare Single Redirect rule instead.
+    //
+    // UPDATE: the site has moved to stayinflowai.com, so the Worker now runs
+    // first for EVERY page (it 302s all but a short keep-list, see
+    // inflowRedirectLocation in worker.js). The `!` patterns below are the
+    // exceptions: static files go straight to the asset store, still free,
+    // so the surviving pages (/dev, /download, /demo) keep their CSS/JS/fonts
+    // and icons. A redirected visit now costs exactly one Worker request,
+    // with no subresources, so the free-plan budget concern above shrinks
+    // rather than grows. Negative patterns take precedence over "/*", which
+    // also covers "/" itself (wrangler rejects listing "/" separately).
     "run_worker_first": [
-      "/dl",
-      "/download",
-      "/subscribe",
-      "/waitlist",
-      "/dev",
-      "/dev/*",
-      "/writing",
-      "/writing/*",
-      "/auth/*",
-      "/webhooks/*"
+      "/*",
+      "!/assets/*",
+      "!/dev/assets/*",
+      "!/favicon.ico",
+      "!/favicon-512.png",
+      "!/apple-touch-icon.png",
+      "!/manifest.json"
     ],
     "not_found_handling": "404-page"
   },
