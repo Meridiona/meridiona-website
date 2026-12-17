@@ -145,6 +145,14 @@ export function inflowRedirectLocation(url) {
   return `${INFLOW_REDIRECT_ORIGIN}/${url.search}`;
 }
 
+// no-store so a browser never caches the move; see the 302 note above.
+function inflowRedirect(location) {
+  return new Response(null, {
+    status: 302,
+    headers: { 'Location': location, 'Cache-Control': 'no-store' },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -169,17 +177,17 @@ async function handle(request, url, env, ctx) {
       // Clerk itself calls it server-to-server on every real user/session
       // event regardless of how the app authenticated them.
       if (url.pathname === '/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
+      // The bare root used to show the marketing homepage here, only because
+      // "/" was once excluded from run_worker_first. Now that the Worker sees
+      // it, send a person who browses to it where the site moved, rather than
+      // a JSON 404 or a revived copy of the old homepage.
+      if (url.pathname === '/') return inflowRedirect(inflowRedirectLocation(url));
       return json({ error: 'not found' }, 404);
     }
 
     // Site moved to stayinflowai.com; see inflowRedirectLocation for the keep-list.
     const inflowLocation = inflowRedirectLocation(url);
-    if (inflowLocation) {
-      return new Response(null, {
-        status: 302,
-        headers: { 'Location': inflowLocation, 'Cache-Control': 'no-store' },
-      });
-    }
+    if (inflowLocation) return inflowRedirect(inflowLocation);
 
     // Direct file download: log attribution (OS, geo, referrer, source) then redirect to GitHub.
     // `?os=windows` serves the installer; absent/anything else serves the DMG.

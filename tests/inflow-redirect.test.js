@@ -71,8 +71,22 @@ await test('fetch handler: /dl still goes to the GitHub release, not stayinflowa
   }
 });
 
-await test('fetch handler: auth.meridiona.com is untouched by the redirect', async () => {
+await test('fetch handler: auth.meridiona.com non-root paths keep their JSON 404', async () => {
   const res = await worker.fetch(new Request('https://auth.meridiona.com/somewhere'), {}, { waitUntil() {} });
+  eq(res.status, 404);
+});
+
+// The root used to serve the old homepage only as a side effect of "/" being
+// excluded from run_worker_first; with "/*" it would otherwise hit the JSON 404.
+await test('fetch handler: auth.meridiona.com/ redirects to stayinflowai.com', async () => {
+  const res = await worker.fetch(new Request('https://auth.meridiona.com/'), {}, { waitUntil() {} });
+  eq(res.status, 302);
+  eq(res.headers.get('Location'), 'https://stayinflowai.com/');
+});
+
+await test('fetch handler: auth relay endpoints are not swallowed by the redirect', async () => {
+  // GET on the webhook path is not a handled method: must 404, not redirect.
+  const res = await worker.fetch(new Request('https://auth.meridiona.com/webhooks/clerk'), {}, { waitUntil() {} });
   eq(res.status, 404);
 });
 
