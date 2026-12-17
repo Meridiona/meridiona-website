@@ -117,6 +117,34 @@ function downloadTarget(os) {
     : { url: DOWNLOAD_URL, asset: 'Meridian-aarch64.dmg', platform: 'macos' };
 }
 
+// The marketing site has moved to stayinflowai.com. Every page on
+// meridiona.com now redirects there, except the routes below, which still have
+// live callers:
+//   /dl, /download      Meridian installer links shared in emails and posts
+//   /dev, /dev/*        the developer page, kept on purpose
+//   /demo, /demo.html   embedded as an <iframe> by /dev
+//   /subscribe, /waitlist  the POST endpoints /dev and /download call
+// Static files (/assets/*, /dev/assets/*, icons, manifest) never reach this
+// Worker at all; wrangler.jsonc's run_worker_first excludes them, so they stay
+// free and keep loading for the pages above.
+//
+// 302, not 301, deliberately: browsers cache a 301 indefinitely, so a
+// permanent redirect could not be walked back for anyone who had already
+// visited. Switch to 301 once the move is final (it also passes SEO weight).
+// The path is dropped, since stayinflowai.com has no equivalent of
+// /writing/* etc.; the query string is kept so UTM attribution survives.
+const INFLOW_REDIRECT_ORIGIN = 'https://stayinflowai.com';
+const KEPT_EXACT = new Set(['/dl', '/download', '/dev', '/demo', '/demo.html', '/subscribe', '/waitlist']);
+const KEPT_PREFIXES = ['/dev/'];
+
+// Returns the redirect Location for `url`, or null if the path stays on
+// meridiona.com. Pure, so tests/inflow-redirect.test.js can pin the keep-list.
+export function inflowRedirectLocation(url) {
+  const path = url.pathname;
+  if (KEPT_EXACT.has(path) || KEPT_PREFIXES.some((p) => path.startsWith(p))) return null;
+  return `${INFLOW_REDIRECT_ORIGIN}/${url.search}`;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -142,6 +170,15 @@ async function handle(request, url, env, ctx) {
       // event regardless of how the app authenticated them.
       if (url.pathname === '/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
       return json({ error: 'not found' }, 404);
+    }
+
+    // Site moved to stayinflowai.com; see inflowRedirectLocation for the keep-list.
+    const inflowLocation = inflowRedirectLocation(url);
+    if (inflowLocation) {
+      return new Response(null, {
+        status: 302,
+        headers: { 'Location': inflowLocation, 'Cache-Control': 'no-store' },
+      });
     }
 
     // Direct file download: log attribution (OS, geo, referrer, source) then redirect to GitHub.
