@@ -14,6 +14,9 @@ Meridian captures the apps and windows you work in, turns that into a private da
 - [More context made my classifier worse, not better](https://meridiona.com/writing/eval-loop): A machine-maintained failure taxonomy for closing the eval loop
 - [The timesheet wasn't lying. It was blind.](https://meridiona.com/writing/invisible-work): What a week of fully-recorded developer activity actually showed
 
+## Also by Meridiona
+- [Inflow AI](https://stayinflowai.com/): Desktop AI assistant for Apple silicon Macs and Windows 11 that remembers your work and writes in any app. In public beta
+
 ## Company
 - [Privacy Policy](https://meridiona.com/privacy)
 - [Terms of Use](https://meridiona.com/terms)
